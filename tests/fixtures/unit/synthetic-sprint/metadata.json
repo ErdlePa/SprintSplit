@@ -1,0 +1,12 @@
+{
+  "exportedAt": "2026-12-04T00:00:00Z",
+  "formatVersion": 1,
+  "pipelineVersion": 2,
+  "slowMotionFactor": 1,
+  "video": {
+    "duration": 1.5,
+    "height": 1080,
+    "nominalFrameRate": 120.0,
+    "width": 1920
+  }
+}

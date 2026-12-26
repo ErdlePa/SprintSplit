@@ -1,0 +1,13 @@
+.DS_Store
+build/
+
+# Python
+__pycache__/
+.venv/
+*.egg-info/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.import_linter_cache/
+dist/

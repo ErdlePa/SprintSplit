@@ -1,0 +1,158 @@
+[project]
+name = "sprintsplit"
+dynamic = ["version"]  # from git, see [tool.hatch.version]
+description = "Analyses sprint technique from a video: block starts and top speed"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE", "src/sprintsplit/app/support/fonts/OFL.txt"]
+authors = [{ name = "Paul Erdle" }]
+requires-python = ">=3.13"
+dependencies = [
+    "av>=19.0.2",
+    "numpy>=2.3",
+    "onnxruntime>=1.32.0; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    # The last versions with wheels for Intel Macs on macOS 13.
+    "onnxruntime>=1.23.2,<1.24; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "platformdirs>=4.3",
+    "pyside6-essentials>=6.9; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "pyside6-essentials>=6.9,<6.12; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "scipy>=1.15",
+]
+
+[project.scripts]
+sprintsplit = "sprintsplit.cli:main"
+
+[project.gui-scripts]
+sprintsplit-gui = "sprintsplit.app.main:main"
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.3",
+    "mypy>=1.16",
+    "pytest>=8.4",
+    "pytest-qt>=4.4",
+    "ruff>=0.12",
+]
+
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "vcs"
+fallback-version = "0.0.0"  # a copy of the files without git
+
+[tool.uv]
+# Build anew after a commit, so that the version follows.
+cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sprintsplit"]
+
+# --- Tests -------------------------------------------------------------------------------------
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--strict-config", "-ra"]
+xfail_strict = true
+filterwarnings = ["error"]
+qt_api = "pyside6"
+
+# --- Lint & format -----------------------------------------------------------------------------
+
+[tool.ruff]
+line-length = 110
+target-version = "py313"
+src = ["src", "tests"]
+# The generator of the synthetic figure is a script of its own.
+extend-exclude = ["tests/fixtures"]
+
+[tool.ruff.lint]
+# German texts use the typographic signs.
+allowed-confusables = ["×", "–"]
+select = [
+    "E", "W", "F", "I", "N", "UP", "B", "C4", "SIM", "RET", "PTH", "PT", "RUF",
+    "BLE",   # no blind `except Exception`
+    "S110",  # no `try`-`except`-`pass`
+    "S112",  # no `try`-`except`-`continue`
+    "ERA",   # no commented-out code
+]
+
+[tool.ruff.lint.pep8-naming]
+# Qt overrides use camelCase (paintEvent, sizeHint, …).
+extend-ignore-names = ["*Event", "sizeHint", "minimumSizeHint"]
+
+# --- Types -------------------------------------------------------------------------------------
+
+[tool.mypy]
+strict = true
+python_version = "3.13"
+files = ["src", "tests"]
+exclude = ["^tests/fixtures/"]
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+# shortcut: SciPy ships no type hints; switch to scipy-stubs if untyped calls start hiding bugs.
+module = ["scipy", "scipy.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# shortcut: ONNX Runtime ships no type hints; only `pose` uses it, behind its own typed protocol.
+module = ["onnxruntime", "onnxruntime.*"]
+ignore_missing_imports = true
+
+# --- Module boundaries (docs/ARCHITECTURE.md) -------------------------------------------------
+
+[tool.importlinter]
+root_package = "sprintsplit"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "core is pure: no I/O, video, pose, GUI or other sprintsplit modules"
+type = "forbidden"
+source_modules = ["sprintsplit.core"]
+forbidden_modules = [
+    "sprintsplit.storage", "sprintsplit.video", "sprintsplit.pose", "sprintsplit.pipeline",
+    "sprintsplit.app", "sprintsplit.cli", "PySide6", "platformdirs", "av", "onnxruntime",
+]
+
+[[tool.importlinter.contracts]]
+name = "storage depends only on core"
+type = "forbidden"
+source_modules = ["sprintsplit.storage"]
+forbidden_modules = [
+    "sprintsplit.video", "sprintsplit.pose", "sprintsplit.pipeline", "sprintsplit.app",
+    "sprintsplit.cli", "PySide6", "av", "onnxruntime",
+]
+
+[[tool.importlinter.contracts]]
+name = "video depends only on core"
+type = "forbidden"
+source_modules = ["sprintsplit.video"]
+forbidden_modules = [
+    "sprintsplit.storage", "sprintsplit.pose", "sprintsplit.pipeline", "sprintsplit.app",
+    "sprintsplit.cli", "PySide6", "onnxruntime",
+]
+
+[[tool.importlinter.contracts]]
+name = "pose depends only on core and video"
+type = "forbidden"
+source_modules = ["sprintsplit.pose"]
+forbidden_modules = [
+    "sprintsplit.storage", "sprintsplit.pipeline", "sprintsplit.app", "sprintsplit.cli",
+    "PySide6",
+]
+
+[[tool.importlinter.contracts]]
+name = "pipeline knows no GUI"
+type = "forbidden"
+source_modules = ["sprintsplit.pipeline"]
+forbidden_modules = ["sprintsplit.app", "sprintsplit.cli", "PySide6"]
+
+[[tool.importlinter.contracts]]
+name = "app analyses only through the pipeline"
+type = "forbidden"
+# The app must not import `pose` itself; reaching it through `pipeline` is the intended way.
+allow_indirect_imports = true
+source_modules = ["sprintsplit.app"]
+forbidden_modules = ["sprintsplit.pose", "sprintsplit.cli", "onnxruntime"]
